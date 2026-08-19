@@ -1,0 +1,54 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  upload-service:
+    build:
+      context: ./upload-service
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_DIR=/app/data
+    depends_on:
+      - redis
+    volumes:
+      - ./data:/app/data
+
+  worker:
+    build:
+      context: ./worker
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_DIR=/app/data
+    depends_on:
+      - redis
+    volumes:
+      - ./data:/app/data
+
+  results-service:
+    build:
+      context: ./results-service
+    ports:
+      - "8001:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_DIR=/app/data
+    depends_on:
+      - redis
+    volumes:
+      - ./data:/app/data
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - UPLOAD_SERVICE_URL=http://upload-service:8000
+      - RESULTS_SERVICE_URL=http://results-service:8000
+    depends_on:
+      - upload-service
+      - results-service
